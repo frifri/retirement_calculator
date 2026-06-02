@@ -45,6 +45,9 @@ function getWorker(): Worker | null {
       pending.delete(id);
       if (error !== undefined) p.reject(new Error(error));
       else if (result !== undefined) p.resolve(result);
+      // Defensive: a reply with neither field would otherwise leave the promise
+      // unsettled forever (stuck spinner). Never happens with our own worker.
+      else p.reject(new Error('engine worker: malformed reply'));
     };
     w.onerror = () => {
       // The worker failed to load/run. Disable it and reject everything still
@@ -90,5 +93,12 @@ export function runSimulationAsync(
       resolve(runSimulation(inputs, config));
       void err;
     }
+  }).catch((err) => {
+    // If the worker died (onerror disabled it), recompute synchronously so the
+    // result still renders — otherwise a worker-load failure would leave the UI
+    // stuck on placeholders. A genuine engine exception (worker still healthy)
+    // is rethrown so the caller can surface it.
+    if (workerUnavailable) return runSimulation(inputs, config);
+    throw err;
   });
 }

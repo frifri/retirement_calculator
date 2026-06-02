@@ -86,9 +86,13 @@ export function SliderField({
         disabled={disabled}
         aria-valuetext={display}
         onChange={(e) => setLocal(Number(e.target.value))}
-        onMouseUp={(e) => commit(e.currentTarget.value)}
-        onTouchEnd={(e) => commit(e.currentTarget.value)}
+        // Pointer capture keeps a range drag bound to the input, so onPointerUp
+        // fires here even when the cursor drifts off-element mid-drag (which
+        // onMouseUp/onTouchEnd miss). onBlur is the safety net for keyboard edits
+        // or any release we didn't catch, so an edit can never be left uncommitted.
+        onPointerUp={(e) => commit(e.currentTarget.value)}
         onKeyUp={(e) => commit(e.currentTarget.value)}
+        onBlur={(e) => commit(e.currentTarget.value)}
         className={clsx(
           'h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-indigo-600',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',

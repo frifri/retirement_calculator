@@ -216,20 +216,25 @@ export default function ScenarioCompareTable({
   useEffect(() => {
     let cancelled = false;
     setComputing(true);
-    Promise.all(selected.map((scenario) => runSimulationAsync(scenario.inputs)))
-      .then((results) => {
-        if (cancelled) return;
-        const computed = results.map((result, i) => ({
-          scenario: selected[i]!,
-          result,
-          color: SERIES_COLORS[i % SERIES_COLORS.length]!,
-        }));
-        setColumns(computed);
-        setComputing(false);
-      })
-      .catch(() => {
-        if (!cancelled) setComputing(false);
-      });
+    // Compute each scenario independently so one failure can't blank the others
+    // (each settles to its column or to null, which we filter out).
+    Promise.all(
+      selected.map((scenario, i) =>
+        runSimulationAsync(scenario.inputs)
+          .then(
+            (result): ComputedScenario => ({
+              scenario,
+              result,
+              color: SERIES_COLORS[i % SERIES_COLORS.length]!,
+            }),
+          )
+          .catch(() => null),
+      ),
+    ).then((computed) => {
+      if (cancelled) return;
+      setColumns(computed.filter((c): c is ComputedScenario => c !== null));
+      setComputing(false);
+    });
     return () => {
       cancelled = true;
     };

@@ -33,13 +33,16 @@ export function createDebouncedLocalStorage(delayMs = 500): StateStorage {
     }
   };
 
-  // Persist any queued write before the page is hidden or unloaded.
+  // Persist any queued write before the page is hidden or unloaded. pagehide
+  // covers unload/bfcache; visibilitychange (a DOCUMENT event — must be bound to
+  // `document`, not `window`) covers tab-switch / mobile backgrounding, where
+  // pagehide does not fire.
   if (typeof window !== 'undefined') {
     window.addEventListener('pagehide', flush);
-    window.addEventListener('visibilitychange', () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        flush();
-      }
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flush();
     });
   }
 
